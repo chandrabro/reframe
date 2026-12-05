@@ -10,36 +10,28 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Find the Android project
-        run: |
-          f=$(find . \( -name settings.gradle -o -name settings.gradle.kts \) -not -path '*/build/*' | head -1)
-          if [ -z "$f" ]; then
-            echo "::error::No settings.gradle found. Upload ALL project files (app folder, settings.gradle, build.gradle, gradle.properties), not only build.yml."
-            echo "Files in the repo:"; find . -not -path './.git/*' | head -60
-            exit 1
-          fi
-          echo "PROJECT_DIR=$(dirname "$f")" >> "$GITHUB_ENV"
-          echo "Project found in: $(dirname "$f")"
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      # The Android SDK is already installed on GitHub's machines; just accept its licences.
+      - name: Accept Android licences
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
 
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
       - name: Build APK
-        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle --no-daemon assembleRelease
 
       - name: Rename APK
         run: |
           mkdir -p out
-          cp "$PROJECT_DIR"/app/build/outputs/apk/release/*.apk out/Reframe-9x16.apk
+          cp app/build/outputs/apk/release/*.apk out/Reframe-9x16.apk
 
       - uses: actions/upload-artifact@v4
         with:
